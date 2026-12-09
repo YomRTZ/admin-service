@@ -1,19 +1,2 @@
-CREATE TABLE IF NOT EXISTS admins (
-    id SERIAL PRIMARY KEY,
-    email VARCHAR(150) UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    role VARCHAR(30) DEFAULT 'SUPER_ADMIN' CHECK (role IN ('SUPER_ADMIN', 'MODERATOR')),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS audit_logs (
-    id SERIAL PRIMARY KEY,
-    admin_id INT NOT NULL REFERENCES admins(id) ON DELETE RESTRICT,
-    action VARCHAR(100) NOT NULL,
-    target_id VARCHAR(100),
-    details JSONB,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at
-ON audit_logs (created_at DESC);
+-- Admin service uses Telegram-based authentication via the player service.
+-- No local schema is required.
