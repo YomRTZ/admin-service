@@ -1,9 +1,7 @@
 const express = require('express');
 const runMigrations = require('./config/runMigrations');
 const adminRoutes = require('./routes/adminRoutes');
-const dotenv = require('dotenv');
 
-dotenv.config();
 const app = express();
 app.use(express.json({ limit: '32kb' }));
 
