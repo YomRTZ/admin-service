@@ -1,8 +1,18 @@
 const express = require('express');
+const pinoHttp = require('pino-http');
+const pool = require('./config/database');
 const runMigrations = require('./config/runMigrations');
 const adminRoutes = require('./routes/adminRoutes');
 
+const logger = pinoHttp({
+  name: 'admin-service',
+  level: process.env.LOG_LEVEL || 'info',
+  autoLogging: { ignore: (req) => req.url === '/health' },
+});
+
 const app = express();
+app.disable('x-powered-by');
+app.use(logger);
 app.use(express.json({ limit: '32kb' }));
 
 const PORT = process.env.PORT || 3004;
@@ -41,6 +51,8 @@ app.use((error, _req, res, _next) => {
   });
 });
 
+let httpServer;
+
 async function start() {
   if (!process.env.INTERNAL_API_KEY) {
     throw new Error('INTERNAL_API_KEY is required for internal service requests.');
@@ -54,10 +66,25 @@ async function start() {
     console.warn('[admin-service] ADMIN_TELEGRAM_IDS is empty; admin access will be denied.');
   }
   await runMigrations();
-  app.listen(PORT, () => console.log(`admin-service running on port ${PORT}`));
+  httpServer = app.listen(PORT, () => console.log(`admin-service running on port ${PORT}`));
 }
 
 start().catch((err) => {
   console.error('[admin-service] Startup error:', err);
   process.exit(1);
 });
+
+function shutdown(signal) {
+  console.log(`[admin-service] ${signal} received — shutting down gracefully`);
+  httpServer.close(() => {
+    pool.end()
+      .then(() => process.exit(0))
+      .catch((err) => {
+        console.error('[admin-service] Error during shutdown:', err);
+        process.exit(1);
+      });
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT',  () => shutdown('SIGINT'));
